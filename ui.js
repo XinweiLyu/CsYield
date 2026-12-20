@@ -19,7 +19,7 @@ function cleanRanges(){
  state.wear=selectedWears(state.wear)
  state.comparison={...comparisonDefaults,...state.comparison}
  if(!Object.hasOwn(comparisonLabels,state.viewSignal))state.viewSignal=""
- state.plan={...defaults,...state.plan}
+ state.plan=resolveUU({...defaults,...state.plan},state.platform)
  for(const k of Object.keys(state.ranges))if(!Object.hasOwn(names,k))delete state.ranges[k]
  for(const [tab,list] of Object.entries(state.columns)){
   const kept=list.filter(k=>Object.hasOwn(names,k))
@@ -86,7 +86,7 @@ function reset(keepType=''){
 by('strategy').onchange=e=>{state.plan.strategy=e.target.value;render()}
 by('decision').onchange=e=>{state.decision=e.target.value;render()}
 by('reset').onclick=by('clear').onclick=reset
-by('platform').onchange=e=>{state.platform=e.target.value;state.viewSignal='';filterUI();render()}
+by('platform').onchange=e=>{state.platform=e.target.value;state.plan=resolveUU(state.plan,state.platform);state.viewSignal='';filterUI();render()}
 by('wear').onclick=e=>{
  const b=e.target.closest('[data-wear]')
  if(!b)return
@@ -496,7 +496,7 @@ function visitKnives(){
   return
  }
  if(location.hash!=='#knives')return
- state={...initial(),type:'匕首',verifyDays:state.verifyDays,cutoff:state.cutoff,plan:state.plan,columns:state.columns,thin:state.thin}
+ state={...initial(),platform:state.platform,type:'匕首',verifyDays:state.verifyDays,cutoff:state.cutoff,plan:state.plan,columns:state.columns,thin:state.thin}
  history.replaceState(null,'',location.pathname+location.search)
  only=ownedOnly=demo=false
 }

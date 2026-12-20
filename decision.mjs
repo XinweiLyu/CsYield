@@ -3,9 +3,33 @@ export const defaults={
  handoff:'return',handoffPct:100,memberFee:0,
  horizon:90, rental:'y',exit:'same',strategy:'best',shipping:0,buyCost:0,
  sellWait:0,settle:7,grace:0,shortDays:8,longDays:30,repeats:4,shortWait:3,longWait:4,
- minDays:8,maxDays:60,threshold:15,rentFee:5,saleFee:2,withdraw:0,
+ minDays:8,maxDays:60,threshold:15,rentFee:20,saleFee:2,withdraw:0,
  move:0,shock:15,haircut:25,late:3,goal:2,loss:10,minTrades:5,fresh:24,
  weight:'profit'
+}
+// Public reference terms, not verified account entitlements.
+export const uuTiers={
+ none:{label:'非会员',annual:0,limit:0,factor:100},
+ v1:{label:'V1',annual:998,limit:7000,factor:100},
+ v2:{label:'V2',annual:3998,limit:40000,factor:100},
+ v3:{label:'V3',annual:9998,limit:null,factor:50}
+}
+export function setTier(plan,level,platform){
+ const t=uuTiers[level]
+ return resolveUU({...plan,level,annualDues:t.annual,quota:t.limit??0,unlimited:t.limit===null?'yes':'no',feeFactor:t.factor,
+  shareCount:plan.shareCount||1,originMode:plan.originMode||'auto',manualBase:plan.manualBase??20,
+  handoffPct:level==='none'?0:(plan.level&&plan.level!=='none'?plan.handoffPct:80)},platform)
+}
+export function resolveUU(p,platform){
+ if(!p.level){
+  if(p.handoff==='vip'||(p.rentFee!==5&&p.rentFee!==20))return resolveUU({...p,level:p.handoff==='vip'?'custom':'none',originMode:'manual',manualBase:p.rentFee,feeFactor:100,shareCount:1,annualDues:p.memberFee*12,quota:0,unlimited:'yes'},platform)
+  return setTier(p,'none',platform)
+ }
+ const member=p.level!=='none'
+ const baseFee=p.originMode==='manual'?p.manualBase:(p.originMode==='auto'?platform:p.originMode)==='y'?20:25
+ const rentFee=Number((baseFee*(member?p.feeFactor:100)/100).toFixed(6))
+ return {...p,baseFee,rentFee,handoff:member?'vip':'return',memberFee:member?p.annualDues/p.shareCount/12:0,
+  handoffPct:member?p.handoffPct:0,allowance:member&&p.unlimited!=='yes'?p.quota/p.shareCount:null}
 }
 export const routes={best:'比较全部租法',short:'连续短租',long:'长租一单',mixed:'长租转短租',two:'两次长租',renew:'同客续租',sell:'解锁即售'}
 export const situations={buy:'计划买入',ready:'已解锁现货',locked:'保护中',active:'已出租',committed:'已承诺交付',dispute:'争议或撤回',sold:'已售待结算'}
@@ -32,7 +56,7 @@ function withRent(sale,rent,exit,p){
  const limited=(!together&&sale.limited)||(p.rental==='b'&&wallet>0&&(wallet<10||wallet>50000))
  return {net:money2(sale.net+rent-extra),rental:money2(rent-extra),extra,limited}
 }
-export function schedule(kind,p,h={},slow=false){
+export function schedule(kind,p,h={},slow=false,quotes={}){
  const days=[],issues=[]
  const block=(name,n,paid='')=>{if(n>0)days.push({name,n,paid})}
  const st=h.status||'buy'
@@ -46,6 +70,7 @@ export function schedule(kind,p,h={},slow=false){
  const min=Math.max(p.rental==='b'?8:1,p.minDays),max=Math.min(p.rental==='b'?90:365,p.maxDays)
  const legs={short:Array(p.repeats).fill('short'),long:['long'],mixed:['long','short'],two:['long','long'],renew:['long'],sell:[]}[kind]
  const vip=p.rental==='y'&&p.handoff==='vip'&&!slow
+ let remaining=p.allowance??Infinity
  const gap=vip?Math.round(7*(100-p.handoffPct)*100)/10000:7
  for(const [index,tier] of legs.entries()){
   const n=tier==='long'?p.longDays:p.shortDays
@@ -59,7 +84,12 @@ export function schedule(kind,p,h={},slow=false){
    block('续租',n,'renew')
   }
   block('归还余量',p.grace/24)
-  if(vip&&index<legs.length-1)block('转租间隔期望',gap)
+  if(vip&&index<legs.length-1){
+   const next=legs[index+1],gross=money2((quotes[next]||0)*p[next+'Days'])
+   const eligible=remaining===Infinity||gross>0&&remaining>=gross
+   if(eligible){block('转租间隔期望',gap);remaining-=gross*p.handoffPct/100}
+   else block('额度不足 · 归还保护',7)
+  }
   else block('归还保护',7)
  }
  block('等买家',p.sellWait);block('结算提现',p.settle+(slow?p.late:0))
@@ -113,7 +143,7 @@ export function evaluate(r,s,record={},now=Date.now()){
  const fee=p.rental==='b'?0:p.rentFee
  const prior=mode==='active'?h.pending??0:0
  const options=Object.keys(routes).slice(1).map(kind=>{
-  const base=schedule(kind,p,h),stress=schedule(kind,p,h,true)
+  const base=schedule(kind,p,h,false,quotes),stress=schedule(kind,p,h,true)
   const issues=[...base.issues],legs=base.days.filter(d=>d.paid)
   const missing=required(p,h,kind,legs,quotes,exit)
   const limit=Math.min(p.maxDays,p.rental==='b'?90:365)

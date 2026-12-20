@@ -5,7 +5,7 @@ import {compute} from './core.mjs'
 const a={id:1,name:'测试 | 甲 (久经沙场)',yyyp_sell_price:1000,yyyp_buy_price:980,yyyp_lease_price:1.20,yyyp_long_lease_price:.9}
 const at=Date.now()
 const calc=(params={},h={},asset=a)=>{
- const s={plan:{...defaults,...params},platform:'y'}
+ const s={plan:{...defaults,rentFee:5,...params},platform:'y'}
  return evaluate({...compute(asset,s),lCheck:{pass:true},sCheck:{pass:true}},s,{channel:'yyy',item:asset.name,checked:at,params:JSON.stringify(s.plan),...h},at)
 }
 const verified={ask:955,exitBid:980,depth:1,low:.2,high:.36,wear:.36,permitted:true,confirmed:true,spec:true,terms:true,fixedTerm:true,deposit:1000,long:1,longCount:9}
@@ -87,7 +87,7 @@ test('expired rows with no known cash and immature cohorts cannot leak into resu
 })
 
 test('VIP modeled handoffs preserve original purchase, final protection, renewals and fallback stress',()=>{
- const p={...defaults,handoff:'vip',handoffPct:100,memberFee:2}
+ const p={...defaults,rentFee:5,handoff:'vip',handoffPct:100,memberFee:2}
  assert.equal(schedule('short',p).elapsed,65)
  assert.equal(schedule('long',p).elapsed,55)
  assert.equal(schedule('two',p).elapsed,89)

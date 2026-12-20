@@ -46,7 +46,7 @@ function renderRental(){
   by('overview').insertAdjacentHTML('beforeend','<div class="hint">待核实 · 模拟达到目标，尚缺成交或实物证据。未达标 · 回报、亏损或到账期限未满足设置。点击饰品查看触发原因。</div>')
   return
  }
- by('basis').textContent=state.tab==='rent'?'悠悠试算 · '+(state.plan.handoff==='vip'?'转租间隔约 '+handoffGap(state.plan)+' 天':'归还后冷却 7 天')+' ↗':'数据口径 ↗'
+ by('basis').textContent=state.tab==='rent'?'悠悠试算 · '+(state.plan.handoff==='vip'?'转租冷却最低 '+handoffGap(state.plan)+' 天':'归还后冷却 7 天')+' ↗':'数据口径 ↗'
  if(state.tab!=='volumes')return
  by('sourceMarket').value=state.market
  by('cutoff').value=cutoffDate()
@@ -71,7 +71,7 @@ function rentalHelp(){
  <h3>为什么参考日租可能低于挂牌</h3>
  <p>同底型、同皮肤、同版本内，按短长租分别取本磨损挂牌、久经沙场挂牌、至少两个其他磨损档的挂牌中位数，以及同一 ID 和天数至少 11 笔新单的成交日租中位数中的最低有效值。缺本款报价不借价。只有单一非久经对照时仅列出对照。特殊图案和贴纸溢价需自行核对。</p>
  <h3>持续出租与首年收租</h3>
- <p>每轮天数 = 合同租期 + 归还后 7 天冷却 + 额外等单 + 归还余量。租客收货保护期与租期重叠。会员情景按 7 ×（1 − 转租成功率）估算两单之间的平均冷却时间。成功率 100% 表示每次转租都成功，实际资格、额度和可转租价格以悠悠有品订单页为准。买入和最终回库不免除保护期，压力场景按转租均失败。同客续租没有物品转移，在策略页单独测算。</p>
+ <p>每轮天数 = 合同租期 + 归还后 7 天冷却 + 额外等单 + 归还余量。租客收货保护期与租期重叠。会员额度充足时按 7 ×（1 − 转租成功率）估算两单之间的平均冷却时间。额度不足时按单件年额度可覆盖的整单数下调成功率，实际资格、额度和可转租价格以悠悠有品订单页为准。买入和最终回库不免除保护期，压力场景按转租均失败。同客续租没有物品转移，在策略页单独测算。</p>
  <p>每单收入按参考日租乘天数，依次扣租金费和提现费，每步向下取分。会员情景再按每轮天数分摊每件会员费。持续出租年化 =（每单收入 × 365 ÷ 每轮天数 − 年会员费分摊）÷（当前买价 + 买入附加费），用未四舍五入的分摊额计算。首年只计 365 天内已归还的完整合同，先扣收货时间和首次冷却，最后一单归还后的冷却不占收租时间。部分成功时按平均间隔折算整单数。</p>
  <p>年化是租金估算，未含转卖损益、税费、逾期或违约。首次买入、卖出、结算及价格压力请查看策略测算。实际租期、费率和到期日以平台订单和 Steam 解锁时间为准。</p>
  <button class="btn primary" id="goSettings">调整假设</button>`)
@@ -90,7 +90,7 @@ function rentalDetail(r,keep=null){
  ${wearSwitcher(r)}
  ${focusRent?`${rentComparison(r,p)}<details id="rcFees"><summary>周转明细、压力试算与费用</summary>
  <label class="stressPick"><input type="checkbox" id="rentStress"> 每单多等 3 天，日租降 10%</label>
- <div id="rcExtra"></div><div id="rcScenario"></div> <p>${p.handoff==='vip'?'会员转租 · 假设 '+p.handoffPct+'% 成功 · 每件每月分摊 '+money(p.memberFee):'普通归还'} · 两单之间冷却 ${handoffGap(p)} 天。买入后单独计 7 天保护。</p>
+ <p>${esc(uuSummary(p))}</p><div id="rcExtra"></div><div id="rcScenario"></div> <p>${p.handoff==='vip'?'会员转租 · 假设 '+p.handoffPct+'% 成功 · 每件每月分摊 '+money(p.memberFee):'普通归还'} · 预计短租冷却 ${r.sRef?roundRate(quotaGap(p,p.shortDays,p.shortWait,r.sRef)):'—'} 天，长租 ${r.lRef?roundRate(quotaGap(p,p.longDays,p.longWait,r.lRef)):'—'} 天。买入后单独计 7 天保护。</p>
  <p>租金扣费 ${p.rentFee}% · 提现扣费 ${p.withdraw}% · 短租等单 ${p.shortWait} 天 · 长租等单 ${p.longWait} 天 · 归还余量 ${p.grace} 小时。按新买入估算，不含卖出损益。 <button id="howRent" class="link">查看算法</button></p>
 <p>榜单年化按持续周转折算，首年及持有期按完整归还的合同计算。会员费按持有天数分摊。跌价情景只比较租收和账面减值，未扣买卖费用。勾选压力情景只影响持有期试算。</p></details>`:''}
  ${risk(r).map(x=>`<p class="warn">${esc(x)}</p>`).join('')}
@@ -99,17 +99,17 @@ function rentalDetail(r,keep=null){
  ${grid(['平台','售价','在售数量','求购价','求购数'],['yyyp','buff'].map(k=>row([k==='yyyp'?'悠悠':'BUFF',money(positive(r.a[k+'_sell_price'])),fmt(num(r.a[k+'_sell_num']),0),money(positive(r.a[k+'_buy_price'])),fmt(num(r.a[k+'_buy_num']),0)])).join(''))}
  ${focusRent?'':` <h3>悠悠出租 · ${platform()}买入 · ${p.handoff==='vip'?'会员转租':'普通归还'}</h3>
  ${grid(['合同','挂牌/天','参考/天','每轮天数','预估年化','首年预计单数'],['s','l'].map((k,i)=>row([(i?'长租 '+p.longDays:'短租 '+p.shortDays)+' 天',money(i?r.long:r.short),money(r[k+'Ref']),fmt(r[k+'Cycle'],2),marketCell(r,k+'Rate'),r[k+'FirstOrders']!=null?r[k+'FirstOrders']+' 单':'—'])).join(''))}
- <p>${p.handoff==='vip'?'会员转租 · 假设 '+p.handoffPct+'% 成功 · 每件每月分摊 '+money(p.memberFee):'普通归还'} · 两单之间冷却 ${handoffGap(p)} 天。买入后单独计 7 天保护。</p>
+ <p>${p.handoff==='vip'?'会员转租 · 假设 '+p.handoffPct+'% 成功 · 每件每月分摊 '+money(p.memberFee):'普通归还'} · 预计短租冷却 ${r.sRef?roundRate(quotaGap(p,p.shortDays,p.shortWait,r.sRef)):'—'} 天，长租 ${r.lRef?roundRate(quotaGap(p,p.longDays,p.longWait,r.lRef)):'—'} 天。买入后单独计 7 天保护。</p>
  <p>租金扣费 ${p.rentFee}% · 提现扣费 ${p.withdraw}% · 短租等单 ${p.shortWait} 天 · 长租等单 ${p.longWait} 天 · 归还余量 ${p.grace} 小时。按新买入估算，不含卖出损益。 <button id="howRent" class="link">查看算法</button></p>
 `}
- <details id="handoffCompare" ${!focusRent&&p.handoff==='vip'?'open':''}><summary>普通归还与会员转租 · 持有 90 天试算</summary>
- ${grid(['合同','普通归还','会员转租','会员净差额','月费盈亏平衡点'],['short','long'].map((tier,i)=>{
+ <details id="handoffCompare" ${p.handoff==='vip'?'':'hidden'} ${!focusRent&&p.handoff==='vip'?'open':''}><summary>非会员与所选会员 · 持有 90 天试算</summary>
+ ${grid(['合同','非会员','所选会员','扣会费后多收','每件月费上限'],['short','long'].map((tier,i)=>{
   const v=compareHandoffs(r,p,tier)
   return row([(i?'长租 ':'短租 ')+p[tier+'Days']+' 天',...(v?[
    v.normal+' 单',v.vip+' 单',money(v.delta),money(v.breakEven)+' / 件'
   ]:['—','—','—','—'])])
  }).join(''))}
- <p>按转租成功率 ${p.handoffPct}%、每件月费 ${money(p.memberFee)} 试算。两种情景均按相同参考日租、等单天数和归还时间，扣除收货时间、首次保护和期间会员费，计入 90 天内归还的整单。只比较租金，不含卖出和未到期租单。转租失败按 7 天计算，实际接单和权益以平台为准。</p></details>
+ <p>按转租成功率 ${p.handoffPct}%、每件月费 ${money(p.memberFee)} 试算。非会员按基础租金费率 ${p.baseFee}%，会员按 ${p.rentFee}%，以相同参考日租、等单天数和归还时间，扣除收货时间、首次保护和期间会员费，计入 90 天内归还的整单。只比较租金，不含卖出和未到期租单。转租失败按 7 天计算，实际接单和权益以平台为准。</p></details>
  <h3 class="line">悠悠新租单 · 截至 ${esc(cutoffDate())} · 每天至少 11 单 <button class="link push" id="importCurrent">补录本款</button></h3>
  ${grid(['租期','覆盖天数','日最低新单','同天数成交样本','成交日租中位数','单量核验'],['s','l'].map((k,i)=>{
  const g=r[k+'Check']
@@ -254,21 +254,22 @@ function dailyGraph(series){
 
 function bindPricingControls(){
  by('cycleSettings').onclick=settingsPanel
- by('handoffMode').onclick=e=>{
-  const mode=e.target.closest('[data-mode]')?.dataset.mode
-  if(!mode)return
-  state.plan={...state.plan,handoff:mode};render()
+ by('quickTier').onchange=e=>{
+  const level=e.target.value
+  if(!uuTiers[level])return
+  state.plan=setTier(state.plan,level,state.platform)
+  render()
  }
- for(const k of ['handoffPct','memberFee']){
+ for(const k of ['handoffPct','shareCount']){
   const input=by(k)
   input.onkeydown=e=>{if(e.key==='Enter')input.blur()}
   input.onchange=()=>{
    if(input.value===''||!input.validity.valid){
     input.value=state.plan[k]
-    toast(k==='handoffPct'?'成功率请填 0 到 100 的整数':'每件月均会员费请填非负金额，最多两位小数')
+    toast(k==='handoffPct'?'成功比例请填 0 到 100 的整数':'请填写共同分摊年费的饰品件数，至少 1 件')
     return
    }
-   state.plan={...state.plan,[k]:+input.value}
+   state.plan=resolveUU({...state.plan,[k]:+input.value},state.platform)
    render()
   }
  }
@@ -307,14 +308,12 @@ function renderPricingControls(){
  const panel=by('rentTerms')
  if(panel.dataset.plan!==JSON.stringify(p)){
   panel.dataset.plan=JSON.stringify(p)
-  for(const b of by('handoffMode').querySelectorAll('button')){
-   b.classList.toggle('active',b.dataset.mode===p.handoff)
-   b.setAttribute('aria-pressed',b.dataset.mode===p.handoff)
-  }
-  by('vipFields').hidden=by('vipNote').hidden=p.handoff!=='vip'
+  by('quickTier').innerHTML=Object.entries(uuTiers).map(([k,t])=>opt(k,t.label+(t.annual?' · ¥'+fmt(k===p.level?p.annualDues:t.annual,2)+'/年':''))).join('')+(p.level==='custom'?opt('custom','自定义会员'):'')
+  by('quickTier').value=p.level
+  by('vipFields').hidden=p.handoff!=='vip'
   by('handoffPct').value=p.handoffPct
-  by('memberFee').value=p.memberFee
-  by('vipNote').textContent='仅成功转租按 0 CD，失败按 7 天。首次买入和最终回库仍有保护期。'+(p.memberFee===0?'当前未扣会员费。':'按每件每年 '+money(12*p.memberFee)+' 分摊。')
+  by('shareCount').value=p.shareCount
+  by('vipNote').textContent=uuSummary(p)+'。参考试算，以 App 账单为准。'+(p.handoff==='vip'?'额度不足按普通归还，首次买入和最终回库仍有保护。':'')
   by('termError').hidden=true
   panel.innerHTML=['short','long'].map(t=>{
    const name=t==='short'?'短租':'长租',n=p[t+'Days'],w=p[t+'Wait']
@@ -324,9 +323,9 @@ function renderPricingControls(){
    const valid=n>=lo&&n<=hi
    return `<div class="termChoice"><div class="line"><b>${name}</b><div class="chips">${preset}</div>
     <label class="termCustom">自定<input id="${t}DaysQuick" type="number" aria-label="${name}自定义天数" data-field="Days" data-kind="${t}" value="${n}" min="${lo}" max="${hi}" step="1">天</label></div>
-    <div class="line cycleText"><span>${n} 天租期 + ${handoffGap(p)} 天冷却${p.grace?' + '+p.grace+' 小时归还':''} +</span>
+    <div class="line cycleText"><span>${n} 天租期 + ${p.allowance!=null?'至少 ':''}${handoffGap(p)} 天冷却${p.grace?' + '+p.grace+' 小时归还':''} +</span>
     <label>等单<input id="${t}WaitQuick" aria-label="${name}等单天数" type="number" min="0" max="365" step="any" value="${w}" data-kind="${t}" data-field="Wait">天</label>
-    <strong>${valid?'= '+roundRate(n+handoffGap(p)+w+p.grace/24)+' 天 / 轮':'超出租期范围'}</strong></div></div>`
+    <strong>${valid?(p.allowance!=null?'≥ ':'= ')+roundRate(n+handoffGap(p)+w+p.grace/24)+' 天 / 轮':'超出租期范围'}</strong></div></div>`
   }).join('')
  }
  by('verifySpan').value=String(state.verifyDays)
@@ -355,7 +354,7 @@ function rentOverview(){
 function rentComparison(r,p){
  const cost=r.price>0?money(r.price+p.buyCost):'—'
  return `<section class="rentCompare">
- <div class="rcBase"><strong>${platform()}买入成本 ${cost}</strong><span>悠悠在租 ${fmt(r.lease,0)} 件</span><span>${p.handoff==='vip'?'会员转租 '+p.handoffPct+'%':'普通归还'} · 间隔 ${handoffGap(p)} 天</span><span>${!r.sCheck.covered&&!r.lCheck.covered?'仅按报价估算':'租单核验见明细'}</span><small>${esc(r.a.stamp)}</small></div>
+ <div class="rcBase"><strong>${platform()}买入成本 ${cost}</strong><span>悠悠在租 ${fmt(r.lease,0)} 件</span><span>${p.handoff==='vip'?(uuTiers[p.level]?.label||'自定义会员')+(p.allowance===0||!p.handoffPct?' · 普通归还':' · 转租成功率 '+p.handoffPct+'%'):'普通归还'} · 租金扣费 ${p.rentFee}%</span><span>${!r.sCheck.covered&&!r.lCheck.covered?'仅按报价估算':'租单核验见明细'}</span><small>${esc(r.a.stamp)}</small></div>
  <div id="rentMatrix"></div>
  <div id="rentWindowRows" aria-live="polite"></div>
  <div class="rcActions"><div class="chips" id="rentSpan">${[30,90,180,365].map(n=>`<button data-hold="${n}">${n} 天</button>`).join('')}</div><span id="rentDifference"></span></div>

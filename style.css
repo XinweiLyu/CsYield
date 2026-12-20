@@ -609,3 +609,16 @@ td:has(.signalBadge) .product .signalBadge{flex-shrink:0}
 #wearSwitch button:hover,#wearSwitch button[aria-pressed=true]{background:var(--sky);border-color:#90b2fe;color:var(--blue)}
 #wearSwitch button[aria-pressed=true] span{color:inherit}
 @media(max-width:600px){#wearSwitch{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}#wearSwitch button{font-size:12px}}
+
+#quickTier{width:auto;max-width:100%;height:32px;padding:3px 7px;font-size:13px}
+#turnover #shareCount{width:72px}
+#tierCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+#tierCards button{display:grid;justify-items:start;justify-content:stretch;text-align:left;border:1px solid var(--edge);border-radius:8px;gap:4px;padding:10px;font-size:13px}
+#tierCards span{font-size:11px;color:var(--sub)}
+#tierCards button[aria-pressed=true]{background:var(--sky);border-color:var(--blue);color:var(--blue)}
+#feePreview{background:var(--sky);border-radius:8px;color:#174497;font-size:13px;line-height:1.7;padding:10px;margin-top:10px}
+#body #planForm h3:first-child{margin-top:0}
+#planForm .actions{position:sticky;bottom:-18px;background:white;z-index:1;padding:12px 0;border-top:1px solid var(--edge)}
+#planForm .fields label{display:flex;flex-direction:column;justify-content:flex-end}
+#planForm a{color:var(--blue)}
+@media(max-width:650px){#tierCards{grid-template-columns:repeat(2,minmax(0,1fr))}#tierCards button{font-size:12px}#planForm .fields{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -147,7 +147,15 @@ export function termLimits(p,t){
 }
 // 0 CD models a successful platform handoff. Ordinary returns remain protected.
 export function handoffGap(p){
- return p.handoff==='vip'?Math.round(7*(100-(p.handoffPct??100))*100)/10000:7
+ return p.handoff==='vip'&&p.allowance!==0?Math.round(7*(100-(p.handoffPct??100))*100)/10000:7
+}
+// A transfer consumes the next contract's gross rent. Cap expected successful transfers.
+export function quotaGap(p,n,wait,rate){
+ const gap=handoffGap(p)
+ if(p.handoff!=='vip'||p.allowance==null||!rate)return gap
+ const transfers=Math.floor((p.allowance+1e-8)/(rate*n))
+ const cycle=n+wait+p.grace/24+7
+ return Math.max(gap,7*(1-Math.min(1,transfers*cycle/(365+7*transfers))))
 }
 function finishedContracts(days,p,cycle,gap){
  return Math.max(0,Math.floor((days-p.shipping-7+gap+1e-8)/cycle))
@@ -161,12 +169,12 @@ export function compareHandoffs(r,p,t){
  const key=t==='long'?'l':'s',n=p[t+'Days']
  const rate=r[key+'Ref'],[lo,hi]=termLimits(p,t)
  if(!rate||!Number.isInteger(n)||n<lo||n>hi)return null
- const period=90,net=afterFees(p,rate,n)
+ const period=90,net=afterFees(p,rate,n),normalNet=afterFees({...p,rentFee:p.baseFee??p.rentFee},rate,n)
  const count=gap=>finishedContracts(period,p,n+p[t+'Wait']+p.grace/24+gap,gap)
- const normal=count(7),vip=count(handoffGap({...p,handoff:'vip'}))
+ const normal=count(7),vip=count(quotaGap({...p,handoff:'vip'},n,p[t+'Wait'],rate))
  const cost=roundRate((p.memberFee||0)*12*period/365)
- return {normal,vip,cost,base:roundRate(net*normal),member:roundRate(net*vip-cost),
-  delta:roundRate(net*(vip-normal)-cost),breakEven:toCents((vip-normal)*net*365/period/12)}
+ return {normal,vip,cost,base:roundRate(normalNet*normal),member:roundRate(net*vip-cost),
+  delta:roundRate((net*vip-normalNet*normal)-cost),breakEven:toCents((vip*net-normal*normalNet)*365/period/12)}
 }
 export function rentalMetrics(r,s,series,date,uu=undefined){
  const out={},p=s.plan
@@ -184,7 +192,7 @@ export function rentalMetrics(r,s,series,date,uu=undefined){
   const [lo,hi]=termLimits(p,t)
   const allowed=Number.isInteger(n)&&n>=lo&&n<=hi
   const wait=p[t+'Wait'],grace=p.grace/24
-  const gap=handoffGap(p)
+  const gap=quotaGap(p,n,wait,rate)
   const cycle=n+gap+wait+grace
   const annualFee=p.handoff==='vip'?(p.memberFee||0)*12:0
   const net=allowed&&rate?afterFees(p,rate,n):null
@@ -246,10 +254,11 @@ export function rentWindow(r,p,t,days,stress=false){
  const k=t==='short'?'s':'l',n=p[t+'Days'],rate=r[k+'Ref']
  const [lo,hi]=termLimits(p,t)
  if(!(rate>0&&r.price>0)||!Number.isInteger(n)||n<lo||n>hi||!Number.isInteger(days)||days<1||days>365)return null
- const gap=handoffGap(p),wait=p[t+'Wait']+(stress?3:0)
+ const wait=p[t+'Wait']+(stress?3:0)
+ const daily=toCents(rate*(stress?.9:1))
+ const gap=quotaGap(p,n,wait,daily)
  const cycle=n+wait+gap+p.grace/24
  const orders=finishedContracts(days,p,cycle,gap)
- const daily=toCents(rate*(stress?.9:1))
  const fees=p.handoff==='vip'?(p.memberFee||0)*12*days/365:0
  const income=roundRate(afterFees(p,daily,n)*orders-fees)
  return {daily,orders,cycle,wait,paid:orders*n,income,yieldPct:roundRate(100*income/(r.price+p.buyCost))}

@@ -48,11 +48,11 @@
 <div class="content">
 <section class="box" id="rentSummary">
 <div id="turnover" class="line">
-<strong>租单衔接</strong>
-<div class="chips" id="handoffMode"><button data-mode="return">普通归还 · 7 天</button><button data-mode="vip">会员转租 · 0 CD</button></div>
-<div class="line" id="vipFields" hidden><label>转租成功率<input type="number" id="handoffPct" min="0" max="100" step="1">%</label><label>每件会员费<input type="number" id="memberFee" min="0" max="100000" step="0.01">元 / 月</label></div>
-<button class="link push" id="cycleSettings">费用设置</button></div>
-<div id="vipNote" hidden></div>
+<strong>悠悠出租会员</strong>
+<select id="quickTier" aria-label="悠悠出租会员档位"></select>
+<div class="line" id="vipFields" hidden><label>分摊件数<input type="number" id="shareCount" min="1" max="100000" step="1"></label><label>预计成功转租<input type="number" id="handoffPct" min="0" max="100" step="1">%</label></div>
+<button class="link push" id="cycleSettings">会员权益与费用</button></div>
+<div id="vipNote"></div>
 <div class="termGrid" id="rentTerms"></div>
 <div id="termError" hidden role="alert"></div>
 <details class="optionalProof"><summary>租单核验（可选）</summary><div class="line proofLine">

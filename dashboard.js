@@ -11,6 +11,7 @@ function overview(){
  [['条件达标',counts('条件达标')+' 件'],['待核实',counts('待核实')+' 件'],['有回款测算',total.length+' 件'],['超期风险',overdue+' 件']]
  by('overview').innerHTML=`<div class="line"><h2>${ownedOnly?'持仓回款':'交易路径'}</h2><span class="push">${p.horizon} 天内到账 · 目标 ${p.goal}% · 最多亏 ${p.loss}%</span></div>
  <div class="path"><b>${ownedOnly?'当前库存':platform()+' 买入'}</b><i></i><b>${sites[p.rental]} 出租</b><i></i><b>${end} 卖出</b><i></i><b>提现到账</b></div>
+ <div class="hint">${p.rental==='y'?esc(uuSummary(p)):'BUFF 出租不使用悠悠会员权益或费用'}</div>
  <div class="tally">${tally.map(([a,b])=>`<div>${a}<strong>${b}</strong></div>`).join('')}</div>
  <div class="hint">${ownedOnly?'仅合计可测算的当前筛选项，每个 ID 一件。待结算与争议款不计。':p.rental==='b'?'BUFF 租金需点选饰品录入，悠悠报价仅作对照。':'挂牌与求购仅供试算。点击饰品核对实物、租约与买单。'} <button class="link" id="rules">规则说明</button></div>`
  by('rules').onclick=by('help').onclick
@@ -27,28 +28,66 @@ function formValues(form){
  }
  return out
 }
+function uuSummary(p){
+ const tier=uuTiers[p.level]?.label||'自定义会员'
+ const origin=p.originMode==='manual'?'自填':(p.originMode==='auto'?state.platform:p.originMode)==='y'?'悠悠合资格购入':'其他渠道'
+ const paid=p.handoff==='vip'
+ return tier+' · '+origin+' · 租金扣费 '+p.rentFee+'%'+(paid?'（原费率 '+p.baseFee+'%） · 每件每年 '+money(p.memberFee*12)+' · '+(p.allowance==null?'不限额度':'每件额度 '+money(p.allowance))+' · '+(p.allowance===0||!p.handoffPct?'普通归还 7 天':'预计 '+p.handoffPct+'% 成功转租，成功时 0 CD'):' · 归还后 7 天')
+}
 function settingsPanel(){
  const p=state.plan,group=f=>inputs(f,p,true)
- show('测算设置 · 全部饰品',`<form id="planForm">
- <p>所有天数和费率为可调整的假设。买入平台在筛选栏切换。修改参数后需重新核实单件证据。</p>
- ${group([['rental','出租平台',sites],['exit','卖出平台',{same:'跟随买入',...sites}],['strategy','策略',routes],['horizon','最晚到账 / 天',1,3650,1],['goal','最低总回报 %',0,1000],['loss','压力最大亏损 %',0,99.99],['weight','同状态优先',{profit:'总净盈亏',efficiency:'千元日租金',roi:'总回报率'}],['minTrades','每档最少样本',1,9999,1],['fresh','证据有效 / 小时',1,720]])}
- <h3>悠悠租单衔接</h3>
- ${group([['handoff','归还方式',{return:'普通归还 · 7 天',vip:'会员转租 · 0 CD'}],['handoffPct','转租成功率 %',0,100,1],['memberFee','每件月均会员费 ¥',0,100000,0.01]])}
- <p>仅悠悠会员情景使用成功率和分摊费。仅两单之间的成功转租免除回库间隔，仍需核实账号、饰品和订单资格。压力情景按全部转租失败，转为普通归还。</p>
+ show('收益测算设置',`<form id="planForm">
+ <h3>悠悠有品 · 出租大会员</h3>
+ <p>下列为历史公开资料参考，未核实当前账号报价。请按 App 的开通页和结算单修改。切换档位会载入参考值，不会购买会员。</p>
+ <div id="tierCards">${Object.entries(uuTiers).map(([key,t])=>`<button type="button" data-tier="${key}"><b>${t.label}</b><strong>${money(t.annual)} / 年</strong><span>${key==='none'?'普通归还 · 7 天':t.limit?'转租额度 ¥'+fmt(t.limit,0)+'/年':'转租不限额 · 租费五折'}</span></button>`).join('')}</div>
+ <input type="hidden" name="level" value="${esc(p.level)}">
+ ${group([['originMode','悠悠出租的饰品来源',{auto:'跟随买入平台',y:'悠悠合资格购入',b:'外部或不符合优惠',manual:'按账单填写'}],['manualBase','会员折扣前租金费率 %',0,100]])}
+ <div id="tierFields">${group([['annualDues','账号年费合计 ¥',0,1000000],['shareCount','共同分摊的饰品件数',1,100000,1],['feeFactor','手续费按原价的几 % 收取（五折填 50）',0,100],['unlimited','年度转租额度',{no:'有年度上限',yes:'不限额'}],['quota','全年转租额度（扣费前租金）¥',0,100000000],['handoffPct','预计成功转租的比例 %',0,100,1]])}</div>
+ <div id="feePreview" role="status"></div>
+ <p>普通购买、求购、还价或租赁过户所得按 20% 试算，私密购买、赠送和外部购入按 25%。V3 五折即 10% 或 12.5%。出租会员不改变卖出费。</p>
+ <p>年费和额度按件均摊。仅成功转租免去两单之间的 7 天冷却，首次买入、最终回库照常。榜单按全年平均额度估算，策略按后续整单的扣费前租金检查剩余额度。80% 为试算假设，无法转租填 0。未计返差或促销。</p>
+ <p><a target="_blank" rel="noreferrer" href="https://h5.youpin898.com/pc/userProtocol.html">官方用户协议</a> · <a target="_blank" rel="noreferrer" href="https://www.32r.com/app/81699.html">费率参考</a> · <a target="_blank" rel="noreferrer" href="https://game.3loumao.org/591735932">会员档位参考</a></p>
  <h3>租期与空置</h3>
- ${group([['shortDays','短单天数',1,365,1],['longDays','长单天数',1,365,1],['repeats','连续短租单数',1,30,1],['shortWait','短单等单 / 天',0,365],['longWait','长单等单 / 天',0,365],['threshold','悠悠长租起算日',1,365,1],['minDays','允许最短 / 天',1,365,1],['maxDays','累计上限 / 天',1,365,1],['grace','每次归还余量 / 小时',0,720]])}
+ ${group([['shortDays','短租每单天数',1,365,1],['longDays','长租每单天数',1,365,1],['repeats','连续短租单数',1,30,1],['shortWait','短租每次额外空置天数',0,365],['longWait','长租每次额外空置天数',0,365],['threshold','租满多少天按长租计价',1,365,1],['minDays','最短可租天数',1,365,1],['maxDays','含续租的最长天数',1,365,1],['grace','每单预计延迟归还小时数',0,720]])}
  <p>悠悠按自设切换日全程同价试算，需在下单页核对。BUFF 在 8–90 天内设定，使用同件单一报价。普通归还窗口按 12 小时复核，默认准时归还。等单天数是在 7 天冷却以外额外等待的时间。</p>
- <h3>成本与交付</h3>
- ${group([['shipping','付款至收货 / 天',0,365],['buyCost','额外买入费 ¥'],['sellWait','等买家 / 天',0,365],['settle','售出至提现到账 / 天',0,365],['rentFee','悠悠租金扣费 %',0,100],['saleFee','悠悠卖出费 %',0,99],['withdraw','悠悠提现费 %',0,99]])}
+ <h3>卖出与提现</h3>
+ ${group([['settle','售出至提现到账 / 天',0,365],['saleFee','悠悠卖出费 %',0,99],['withdraw','悠悠提现费 %',0,99]])}
  <p>买入和普通归还按各 7 天保护。BUFF 按试用期普通租赁免手续费、卖出 1.5%、单笔提现 1% 最低 2 元计算，实际费用需核对。悠悠示例提现设为 0，请按账单填写。</p>
- <h3>基准与压力情景</h3>
- ${group([['move','退出买价变化 %',-99,1000],['shock','再跌 / 百分点',0,99],['haircut','租金减少 %',0,100],['late','每次等单及结算各延迟 / 天',0,365]])}
- <div class="err"></div><div class="line actions"><button type="button" id="defaults" class="link">恢复示例值</button><button class="btn primary push">应用参数</button></div></form>`)
+ <h3>卖出价格与不利情景</h3>
+ ${group([['move','卖出时求购价预计涨跌 %',-99,1000],['shock','不利时额外下跌百分点',0,99],['haircut','不利时租金下调 %',0,100],['late','每次等单及结算各延迟 / 天',0,365]])}
+ <p>例如求购价预计涨 5%，额外下跌 15 个百分点，则不利情景按当前求购价的 90% 卖出。延迟天数会加到每次等单和最终结算。</p><div class="err"></div><div class="line actions"><button type="button" id="defaults" class="link">恢复默认试算</button><button class="btn primary push">保存并重新计算</button></div></form>`)
  const f=by('planForm')
- by('defaults').onclick=()=>{for(const [k,v] of Object.entries(defaults))f.elements[k].value=v}
+ const field=k=>f.elements.namedItem(k)
+ const draft=()=>{
+  const data={...p,...formValues(f)}
+  for(const el of f.querySelectorAll('[name]:disabled'))if(el.value!=='')data[el.name]=el.type==='number'?Number(el.value):el.value
+  return resolveUU(data,state.platform)
+ }
+ function updatePreview(){
+  const current=draft(),paid=current.level!=='none'
+  by('tierFields').hidden=!paid
+  for(const k of ['manualBase','annualDues','shareCount','feeFactor','unlimited','quota','handoffPct']){
+   const el=field(k)
+   const hide=k==='manualBase'?current.originMode!=='manual':!paid||k==='quota'&&current.unlimited==='yes'
+   el.disabled=el.closest('label').hidden=hide
+  }
+  for(const b of by('tierCards').children)b.setAttribute('aria-pressed',String(b.dataset.tier===current.level))
+  by('feePreview').textContent=f.querySelector('input:enabled:invalid')?'请补齐合法的数值后查看费用。':uuSummary(current)+'。每 ¥100 租金扣费后约剩 '+money(100-current.rentFee)+'，未扣提现费和会费。'
+ }
+ function fillPlan(next){
+  for(const [k,v] of Object.entries(next))if(field(k))field(k).value=v
+  updatePreview()
+ }
+ by('tierCards').onclick=e=>{
+  const k=e.target.closest('[data-tier]')?.dataset.tier
+  if(k)fillPlan(setTier(draft(),k,state.platform))
+ }
+ f.oninput=f.onchange=updatePreview
+ by('defaults').onclick=()=>fillPlan(setTier(defaults,'none',state.platform))
+ updatePreview()
  f.onsubmit=e=>{
   e.preventDefault()
-  const values=formValues(f)
+  const values=draft()
   if(values.minDays>values.maxDays||values.move-values.shock<=-100)return f.querySelector('.err').textContent='请核对最短、最长天数和压力跌幅，压力价格必须大于零。'
   if(values.rental==='y'&&['short','long'].some(t=>{
    const [lo,hi]=termLimits(values,t)
@@ -84,7 +123,7 @@ function resultPanel(r,x){
  <p class="timeline">${path.map(d=>d.name+' '+fmt(d.n,d.n%1?2:0)+' 天').join(' → ')}</p>`
  const values=[['本金 / 机会成本',money(r.cost)],['卖出净得',available?money(sale.net):'—'],['净盈亏',money(x.profit)],['压力盈亏',money(x.worst)],['出价上限',money(x.maxPrice)],['按期可用现金',money(x.cash)],['压力按期现金',money(x.downCash)],['保本退出净额',money(x.breakeven)]]
  return `<div class="line">${badge(x.status)}<strong>${routes[x.kind]}</strong><button id="record" class="btn primary push">录入证据 · 持仓</button></div>
- ${state.plan.handoff==='vip'&&state.plan.rental==='y'?`<p>会员转租 · 成功率假设 ${state.plan.handoffPct}% · 当前策略分摊会员费 ${money(x.membership)}。中间换租按期望等待，压力情景按普通归还。首次买入和最终回库保留保护期。</p>`:''}
+ ${state.plan.handoff==='vip'&&state.plan.rental==='y'?`<p>${esc(uuSummary(state.plan))} · 当前策略分摊会员费 ${money(x.membership)}。中间换租按期望等待，压力情景按普通归还。首次买入和最终回库保留保护期。</p>`:''}
  ${notes.length?`<p class="warn">${esc(notes.join(' · '))}</p>`:'<p class="explain">按录入条件通过校验，尚需在交易前核对有效订单。</p>'}
  ${x.issues.length&&x.missing.length?`<details><summary>还需核验 ${x.missing.length} 项</summary><p>${esc(x.missing.join(' · '))}</p></details>`:''}
  ${!locked&&x.base.count&&!r.h.fixedTerm&&x.maxElapsed>x.stress.elapsed?`<p>若每单都续至允许上限，含延迟最多占用 ${fmt(x.maxElapsed,1)} 天。请按单限制续租，不能保证提前收回。</p>`:''}
