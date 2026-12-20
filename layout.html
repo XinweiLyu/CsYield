@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>CsYield · CS2 饰品筛选器</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header><nav class="wrap">
+<div class="logo"><i data-icon="stack-2"></i>CsYield <small>CS2</small></div>
+<button id="all" class="active">市场筛选</button><button id="fav">自选 <span id="nf"></span></button>
+<button id="owned">持仓</button><div class="push"></div>
+<button id="data" aria-label="数据管理"><i data-icon="database"></i>数据管理</button>
+<button id="help" aria-label="数据口径" title="数据口径"><i data-icon="help-circle"></i></button>
+</nav></header>
+<main class="wrap">
+<div class="toolbar">
+<div><h1 id="title">饰品筛选器</h1><div id="status" class="minor"></div></div>
+<div class="push"></div>
+<button id="openFilters" class="btn"><i data-icon="filter"></i>筛选</button>
+<button class="btn" id="replay">复盘</button><button id="csv" class="btn"><i data-icon="download"></i>导出 CSV</button>
+<button id="settings" class="btn"><i data-icon="settings-2"></i>测算设置</button>
+<button class="btn primary" id="syncMarket"><i data-icon="refresh"></i><span>更新行情</span></button>
+</div>
+<div id="marketNote" class="line" hidden role="status"></div>
+<div class="layout">
+<div id="veil"></div>
+<aside class="box">
+<div class="line"><h2><i data-icon="adjustments-horizontal"></i>筛选条件</h2><button id="reset" class="link push">重置</button><button id="done" class="link">完成</button></div>
+<div id="saved" class="line" hidden><select id="preset" aria-label="筛选方案"></select><button id="del" title="删除方案" hidden><i data-icon="trash"></i></button></div>
+<label>饰品类型</label><div id="types" class="chips"></div>
+<div id="modelBlock"><label for="model">具体款式</label><select id="model"></select></div>
+<label id="wearTitle">磨损程度 <small>可多选</small></label>
+<div id="wear" role="group" aria-labelledby="wearTitle" class="chips"></div>
+<details id="floatFilter"><summary>精确磨损 · 已录入实物</summary><small>市场只提供档位。填写范围后仅匹配已录入磨损的实物。</small><div id="floatFields"></div></details>
+<div class="pair">
+<div><label for="edition">版本</label><select id="edition"><option value="">全部版本</option><option value="普通">普通</option><option value="计数">StatTrak™</option><option value="纪念">纪念品</option></select></div>
+<div><label for="platform">买入平台</label>
+<select id="platform"><option value="y">悠悠有品</option><option value="b">网易 BUFF</option></select></div></div>
+<div id="planControls"><label for="strategy">出租策略</label><select id="strategy"></select>
+<label for="decision">决策状态</label><select id="decision"></select>
+</div><section id="basicRanges"></section>
+<div id="ranges"></div>
+<select id="add" aria-label="添加条件"></select>
+<button id="save" class="btn"><i data-icon="bookmark"></i>保存当前筛选</button><small class="saveTip">保存条件与排序，方便下次复用</small>
+</aside>
+<div class="content">
+<section class="box" id="rentSummary">
+<div id="turnover" class="line">
+<strong>租单衔接</strong>
+<div class="chips" id="handoffMode"><button data-mode="return">普通归还 · 7 天</button><button data-mode="vip">会员转租 · 0 CD</button></div>
+<div class="line" id="vipFields" hidden><label>转租成功率<input type="number" id="handoffPct" min="0" max="100" step="1">%</label><label>每件会员费<input type="number" id="memberFee" min="0" max="100000" step="0.01">元 / 月</label></div>
+<button class="link push" id="cycleSettings">费用设置</button></div>
+<div id="vipNote" hidden></div>
+<div class="termGrid" id="rentTerms"></div>
+<div id="termError" hidden role="alert"></div>
+<details class="optionalProof"><summary>租单核验（可选）</summary><div class="line proofLine">
+<label>验单周期<select id="verifySpan"><option value="1">单日</option><option value="7">连续 7 天</option><option value="30">连续 30 天</option></select></label>
+<label>截至<input id="proofDate" type="date"></label>
+<span>每天至少 11 单标记为单量达标</span>
+<button class="link push" id="proofHelp">计算规则</button><button class="btn" id="proofImport">导入悠悠租单</button>
+</div></details>
+<div id="rentTotals" class="tally"></div>
+<div id="proofInfo"></div>
+</section>
+<section class="box" id="rentalPanel">
+<div class="line groupLine"><h2>新起租统计</h2>
+<div id="terms" class="chips"><button data-term="both">全部</button><button data-term="short">短租</button><button data-term="long">长租</button></div>
+<select id="sourceMarket" aria-label="起租数据平台"><option value="y">悠悠有品</option><option value="b">BUFF</option></select>
+<label class="push">截至 <input id="cutoff" type="date"></label>
+<button class="btn" id="ordersFile">导入租单</button></div>
+<div id="numbers"></div>
+<div id="coverage"></div>
+</section>
+<section class="box" id="overview"></section>
+<section class="box" id="plotBox">
+<div class="line chartHead"><h2>租金年化与周涨跌</h2>
+<div class="legend push"><span>手套</span><span>匕首</span><span>其他</span></div>
+<button id="collapse" aria-label="折叠或展开图表"></button></div>
+<div id="plotBody">
+<div class="chartGrid">
+<div id="graph"></div>
+<div id="summary"></div>
+</div>
+</div>
+</section>
+<section class="box list">
+<div class="tabs line">
+<button id="rent"><i data-icon="coins"></i>出租收益</button>
+<button id="bargain">捡漏对比</button><button id="volumes">日周月出租</button><button id="trade"><i data-icon="chart-line"></i>交易行情</button><button id="plan">策略测算</button>
+<div class="push"></div>
+<div class="search"><i data-icon="search"></i><input id="q" type="search" placeholder="搜索名称或 ID" aria-label="搜索名称或 ID"></div>
+</div>
+<div id="shortcuts" class="line"><span>优先查看</span><div class="chips" id="sortPicks">
+<button data-pick="sRate">短租年化 ↓</button><button data-pick="lRate">长租年化 ↓</button>
+<button data-pick="lease">在租数量 ↓</button></div>
+<div class="line push" id="sortOptions"><label id="thinLabel"><input type="checkbox" id="thin">异常报价后排</label><button class="link" id="thinHelp" aria-label="查看报价提醒规则"><i data-icon="info-circle"></i></button><label><input type="checkbox" id="priced">只看有租金</label></div></div>
+<section id="bargainTools" hidden>
+<div class="buyHead"><strong id="venuePair"></strong><span>同一款式、磨损和版本</span><button id="compareHelp" class="link push">计算说明</button></div>
+<div class="buyGrid">
+<div class="mapPanel">
+<div class="mapHead"><b>折价与退出风险</b><select id="mapReference" aria-label="图表折价基准"></select></div>
+<div class="mapAxis"><span>↑ 退出损失越低</span><span>折价越大 →</span></div><div id="priceMap"></div>
+<div id="mapCaption"></div>
+</div>
+<div class="buyRules">
+<div class="mapHead"><b>我的买入条件</b><button class="link" id="restoreBuy">恢复默认</button></div>
+<div class="buyPair">
+<label>至少便宜<input type="number" min="0" max="90" step="0.5" aria-label="最低折价百分比" id="wantDiscount"><span>%</span></label>
+<label>最多可亏<input type="number" min="0" max="90" step="0.5" aria-label="最高费后损失百分比" id="allowLoss"><span>%</span></label>
+</div>
+<div class="buyTime"><span>成交样本期</span><div id="salePeriod" class="chips"><button data-span="7">7 天</button><button data-span="30">30 天</button></div></div>
+<div id="buyEvidence"></div><button id="showFillImport" class="link">导入逐笔成交</button>
+</div>
+</div>
+<div id="compareStates" class="chips"></div>
+<div class="line"><strong>按价差排序</strong><div class="chips" id="edgePicks">
+<button data-edge="room">买入空间</button><button data-edge="saleDiscount">成交均价</button><button data-edge="otherDiscount"></button><button data-edge="nextDiscount">第二件</button><button data-edge="bookDiscount">后 3 件</button><button data-edge="weekDiscount">7 日挂牌</button><button data-edge="spread">买卖价差</button><button data-edge="bidEdge">求购溢价</button><button data-edge="recentDiscount">前 3 次报价</button><button data-edge="dealDiscount">上笔成交</button>
+</div></div>
+<div id="edgeNote"></div></section>
+<div id="historyTools" hidden><div class="line"><label for="collectMetric">补充历史</label><select id="collectMetric"></select><button class="btn" id="batchHistory">补充前 20 款</button><span id="historyCoverage"></span><button class="link push" id="importTrade">导入历史或对照</button><button class="link" id="batchHelp">如何筛选</button></div>
+<div id="batchLog" role="status"></div></div>
+<div id="activeFilters"  class="line"></div>
+<div class="line context"><span id="count"></span><button class="link" id="customCols">自定义列</button><button id="basis" class="push"></button></div>
+<div class="scroll"><table><thead></thead><tbody></tbody></table></div>
+<div id="empty" hidden><span id="noResult">没有匹配的饰品</span><button class="link" id="clear">清除筛选</button></div>
+<div class="note" id="more"></div>
+</section>
+<footer>行情取自 CSQAQ，新租单量取自导入记录。 <button id="footHelp" class="link">查看口径</button></footer>
+</div>
+</div>
+</main>
+<dialog><div id="head" class="line"><h2></h2><button class="push" id="close" aria-label="关闭"><i data-icon="x"></i></button></div><div id="body"></div></dialog>
+<div id="tip" hidden></div><div id="msg" hidden role="status"></div>
+<script>/*JS*/</script>
+</body></html>

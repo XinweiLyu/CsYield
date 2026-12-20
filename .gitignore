@@ -1,0 +1,11 @@
+.DS_Store
+.env
+.env.*
+*.zip
+*.log
+node_modules/
+.skindesk/
+*.csv
+*.tsv
+SkinDesk-*.json
+CsYield-*.json
